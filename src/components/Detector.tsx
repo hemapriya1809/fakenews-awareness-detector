@@ -1,0 +1,471 @@
+import React, { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import { Search, AlertTriangle, CheckCircle, RotateCcw, Copy, Sparkles } from 'lucide-react';
+import { CheckResult } from '../types';
+import { suspiciousKeywords } from '../data/flaskCode';
+
+interface DetectorProps {
+  onCheckDone: (result: CheckResult) => void;
+  onClear: () => void;
+}
+
+const SAMPLE_HEADLINES = [
+  { text: "SHOCKING: This unbelievably viral secret is 100% true! Must watch!", category: "Sensationalist Clickbait" },
+  { text: "NASA Rover discovers ancient lakebed on Mars, confirming liquid water history", category: "Standard Journalism" },
+  { text: "URGENT NEWS: Click here to discover the exclusive breaking story right now!", category: "Highly Suspicious" },
+  { text: "Local community garden opens new greenhouse to support sustainable food programs", category: "Standard Journalism" }
+];
+
+export default function Detector({ onCheckDone, onClear }: DetectorProps) {
+  const [headline, setHeadline] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [loadingStep, setLoadingStep] = useState('');
+  const [result, setResult] = useState<CheckResult | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [customKeywords, setCustomKeywords] = useState<string[]>([]);
+  const [newKeywordInput, setNewKeywordInput] = useState('');
+  const [showKeywordConfig, setShowKeywordConfig] = useState(false);
+
+  const activeKeywords = [...suspiciousKeywords, ...customKeywords];
+
+  // Character limit is 300
+  const charLimit = 300;
+
+  const handleTextChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    setHeadline(e.target.value.slice(0, charLimit));
+  };
+
+  const handleSelectSample = (text: string) => {
+    setHeadline(text);
+    setResult(null);
+  };
+
+  const handleAddKeyword = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = newKeywordInput.trim().toLowerCase();
+    if (clean && !activeKeywords.includes(clean)) {
+      setCustomKeywords([...customKeywords, clean]);
+      setNewKeywordInput('');
+    }
+  };
+
+  const handleRemoveCustomKeyword = (kw: string) => {
+    setCustomKeywords(customKeywords.filter(k => k !== kw));
+  };
+
+  const handleResetKeywords = () => {
+    setCustomKeywords([]);
+  };
+
+  const handleCheck = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!headline.trim()) return;
+
+    setIsLoading(true);
+    setResult(null);
+
+    // Simulate analysis steps to mimic real system calculation & educate users on pipeline
+    const steps = [
+      "Normalizing text structure...",
+      "Converting input to lowercase for case-insensitive matching...",
+      "Scanning tokens against pre-defined suspicious word list...",
+      "Analyzing phrasing trigger densities...",
+      "Compiling digital media literacy recommendations..."
+    ];
+
+    for (let i = 0; i < steps.length; i++) {
+      setLoadingStep(steps[i]);
+      await new Promise(resolve => setTimeout(resolve, i === 0 ? 150 : 200));
+    }
+
+    const headlineLower = headline.toLowerCase();
+    const detected: string[] = [];
+
+    activeKeywords.forEach(kw => {
+      if (headlineLower.includes(kw.toLowerCase())) {
+        detected.push(kw);
+      }
+    });
+
+    const isSuspicious = detected.length > 0;
+    const dateStr = new Date().toLocaleString();
+
+    let message = '';
+    let advice = '';
+
+    if (isSuspicious) {
+      message = `WARNING: Suspicious Clickbait Phrase Detected!`;
+      advice = `Our system flagged ${detected.length} emotional trigger word(s) in your headline. Sensational words like these are crafted to evoke strong feelings (shock, anger, or urgency) to trick you into sharing without reading. Please verify the claims using independent, trusted news sources before distributing.`;
+    } else {
+      message = `No suspicious keywords detected in the headline text.`;
+      advice = `No standard clickbait keywords from the predefined registry were found. However, remember that false claims can still be written in highly formal or quiet language. Always double-check names, dates, quotes, and primary sources using trusted investigative journalism outlets.`;
+    }
+
+    const checkResult: CheckResult = {
+      headline,
+      checkedAt: dateStr,
+      isSuspicious,
+      detectedKeywords: detected,
+      message,
+      advice
+    };
+
+    setIsLoading(false);
+    setResult(checkResult);
+    onCheckDone(checkResult);
+  };
+
+  const handleClear = () => {
+    setHeadline('');
+    setResult(null);
+    onClear();
+  };
+
+  const handleCopy = () => {
+    if (!result) return;
+    const textToCopy = `=== NEWS HEADLINE AWARENESS REPORT ===
+Headline: "${result.headline}"
+Result: ${result.message}
+Keywords Flagged: ${result.detectedKeywords.length > 0 ? result.detectedKeywords.join(', ') : 'None'}
+Analysis Time: ${result.checkedAt}
+Advice: ${result.advice}
+--------------------------------------
+This is an educational awareness report generated by the Fake News Awareness Detector.
+======================================`;
+
+    navigator.clipboard.writeText(textToCopy);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleAppendKeyword = (kw: string) => {
+    // If text already has characters, add a space
+    const suffix = headline.endsWith(' ') || headline.length === 0 ? '' : ' ';
+    setHeadline(prev => (prev + suffix + kw).slice(0, charLimit));
+  };
+
+  return (
+    <div id="detector-root" className="space-y-6">
+      {/* Disclaimer banner */}
+      <div id="disclaimer-banner" className="border-l-4 border-indigo-500 bg-indigo-50/70 p-4 rounded-r-lg dark:bg-indigo-950/20 dark:border-indigo-400">
+        <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+          <strong className="text-indigo-600 dark:text-indigo-400 font-semibold">Educational Disclaimer:</strong> This application is a 
+          keyword-scanning awareness tool designed to identify typical clickbait patterns. It 
+          does <em className="underline not-italic">not</em> cross-reference claims against live news databases, search engines, or factual networks to verify literal reality. It exists purely to teach critical reading and digital media analysis.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Left 2 Columns: Headline Input form and suggestions */}
+        <div className="lg:col-span-2 space-y-6">
+          <div className="bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700/80 rounded-2xl p-6 shadow-sm">
+            <h2 id="detector-heading" className="text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2 mb-2">
+              <Search className="w-5 h-5 text-indigo-500" />
+              Analyze News Headline
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
+              Enter or paste a headline to scan for high-excitement clickbait words.
+            </p>
+
+            <form onSubmit={handleCheck} className="space-y-4">
+              <div className="relative">
+                <textarea
+                  id="headline-textarea"
+                  value={headline}
+                  onChange={handleTextChange}
+                  placeholder="Type or paste a sensational news headline here... (e.g. 'SHOCKING SECRET: Click here to see what happens next!')"
+                  className="w-full min-h-[140px] p-4 text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all placeholder:text-slate-400 dark:placeholder:text-slate-500 text-sm leading-relaxed"
+                  disabled={isLoading}
+                />
+                <div className="absolute bottom-3 right-3 flex items-center gap-2">
+                  <span className={`text-xs ${headline.length >= charLimit ? 'text-rose-500 font-semibold' : 'text-slate-400 dark:text-slate-500'}`}>
+                    {headline.length} / {charLimit}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex gap-3">
+                <button
+                  type="submit"
+                  id="scan-button"
+                  disabled={isLoading || !headline.trim()}
+                  className="flex-1 py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl flex items-center justify-center gap-2 shadow-sm disabled:opacity-40 disabled:cursor-not-allowed transition-all text-sm active:scale-[0.98]"
+                >
+                  {isLoading ? (
+                    <>
+                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      Checking Phrasing...
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-4 h-4" />
+                      Scan Headline
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  id="clear-button"
+                  onClick={handleClear}
+                  disabled={isLoading || !headline}
+                  className="py-3 px-5 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700/50 hover:text-slate-700 dark:hover:text-slate-200 font-medium rounded-xl flex items-center justify-center gap-2 transition-all text-sm active:scale-[0.98]"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  Clear
+                </button>
+              </div>
+            </form>
+
+            {/* Simulated loading animation details */}
+            <AnimatePresence>
+              {isLoading && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  className="mt-4 p-4 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700/50 rounded-xl flex flex-col items-center justify-center text-center overflow-hidden"
+                >
+                  <div className="w-8 h-8 border-3 border-indigo-600 border-t-transparent rounded-full animate-spin mb-3" />
+                  <p className="text-xs font-mono text-indigo-500 dark:text-indigo-400 font-medium">
+                    {loadingStep}
+                  </p>
+                  <div className="w-48 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full mt-2 overflow-hidden">
+                    <motion.div
+                      className="h-full bg-indigo-500"
+                      animate={{ x: [-100, 200] }}
+                      transition={{ repeat: Infinity, duration: 1.2, ease: "linear" }}
+                      style={{ width: '40%' }}
+                    />
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
+          {/* Interactive Suggestions Container */}
+          <div className="bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700/80 rounded-2xl p-6 shadow-sm">
+            <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200 mb-3 flex items-center gap-1.5">
+              💡 Click to Test Sample Headlines
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {SAMPLE_HEADLINES.map((sample, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => handleSelectSample(sample.text)}
+                  className="text-left p-3 rounded-xl border border-slate-200 dark:border-slate-700/60 hover:border-indigo-400 dark:hover:border-indigo-500 hover:bg-indigo-50/10 transition-all group active:scale-[0.99] flex flex-col justify-between"
+                >
+                  <span className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed mb-2 font-medium">
+                    "{sample.text}"
+                  </span>
+                  <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full self-start ${
+                    sample.category === 'Standard Journalism' 
+                      ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/20 dark:text-emerald-400' 
+                      : 'bg-amber-50 text-amber-600 dark:bg-amber-950/20 dark:text-amber-400'
+                  }`}>
+                    {sample.category}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Right 1 Column: Keyword lists and live interaction */}
+        <div className="space-y-6">
+          <div className="bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700/80 rounded-2xl p-6 shadow-sm">
+            <div className="flex justify-between items-center mb-3">
+              <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                🔍 Suspicious Keyword Bank
+              </h3>
+              <button
+                onClick={() => setShowKeywordConfig(!showKeywordConfig)}
+                className="text-[11px] text-indigo-600 dark:text-indigo-400 font-semibold hover:underline"
+              >
+                {showKeywordConfig ? "Done" : "Configure"}
+              </button>
+            </div>
+            
+            <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
+              Click any keyword below to immediately insert it into your headline.
+            </p>
+
+            <div className="flex flex-wrap gap-2 mb-4">
+              {suspiciousKeywords.map((kw) => (
+                <button
+                  key={kw}
+                  type="button"
+                  onClick={() => handleAppendKeyword(kw)}
+                  className="text-xs font-semibold px-3 py-1.5 bg-rose-50 dark:bg-rose-950/20 text-rose-600 dark:text-rose-400 border border-rose-100 dark:border-rose-900/50 rounded-lg hover:bg-rose-100 dark:hover:bg-rose-950/40 transition-all cursor-pointer select-none active:scale-95"
+                  title="Click to insert into textbox"
+                >
+                  +{kw}
+                </button>
+              ))}
+
+              {customKeywords.map((kw) => (
+                <button
+                  key={kw}
+                  type="button"
+                  onClick={() => handleAppendKeyword(kw)}
+                  className="text-xs font-semibold px-3 py-1.5 bg-violet-50 dark:bg-violet-950/20 text-violet-600 dark:text-violet-400 border border-violet-100 dark:border-violet-900/50 rounded-lg hover:bg-violet-100 dark:hover:bg-violet-950/40 transition-all cursor-pointer select-none active:scale-95"
+                  title="Custom added keyword. Click to insert."
+                >
+                  +{kw}
+                </button>
+              ))}
+            </div>
+
+            {/* Advanced configurations: Add custom keywords for active testing */}
+            <AnimatePresence>
+              {showKeywordConfig && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  className="border-t border-slate-100 dark:border-slate-700/80 pt-4 mt-2 overflow-hidden"
+                >
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-2">
+                    🛠️ Customize Scanner
+                  </span>
+                  <form onSubmit={handleAddKeyword} className="flex gap-2 mb-3">
+                    <input
+                      type="text"
+                      placeholder="Add custom keyword..."
+                      value={newKeywordInput}
+                      onChange={e => setNewKeywordInput(e.target.value)}
+                      className="flex-1 p-2 border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 rounded-lg text-xs text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                    />
+                    <button
+                      type="submit"
+                      className="px-3 bg-slate-800 dark:bg-slate-700 hover:bg-slate-700 text-white font-semibold rounded-lg text-xs"
+                    >
+                      Add
+                    </button>
+                  </form>
+
+                  {customKeywords.length > 0 && (
+                    <div className="space-y-2">
+                      <div className="flex justify-between items-center text-[10px] text-slate-400">
+                        <span>Custom Active Words:</span>
+                        <button type="button" onClick={handleResetKeywords} className="hover:underline text-rose-500">
+                          Clear All
+                        </button>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-1 bg-slate-50 dark:bg-slate-900/40 rounded-lg">
+                        {customKeywords.map(kw => (
+                          <span
+                            key={kw}
+                            className="inline-flex items-center gap-1 text-[10px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 px-2 py-0.5 rounded-full"
+                          >
+                            {kw}
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveCustomKeyword(kw)}
+                              className="text-rose-500 hover:text-rose-700 font-bold"
+                            >
+                              ×
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Results Board */}
+      <AnimatePresence>
+        {result && (
+          <motion.div
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 10 }}
+            transition={{ type: "spring", stiffness: 100, damping: 15 }}
+            className={`rounded-2xl border p-6 ${
+              result.isSuspicious
+                ? 'bg-amber-50/50 dark:bg-amber-950/10 border-amber-200 dark:border-amber-900/50 text-amber-900 dark:text-amber-200'
+                : 'bg-emerald-50/40 dark:bg-emerald-950/10 border-emerald-200 dark:border-emerald-900/50 text-emerald-900 dark:text-emerald-200'
+            }`}
+          >
+            <div className="flex flex-col md:flex-row justify-between items-start gap-4 mb-4">
+              <div className="flex items-start gap-3">
+                {result.isSuspicious ? (
+                  <AlertTriangle className="w-6 h-6 text-amber-500 shrink-0 mt-1" />
+                ) : (
+                  <CheckCircle className="w-6 h-6 text-emerald-500 shrink-0 mt-1" />
+                )}
+                <div>
+                  <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
+                    result.isSuspicious
+                      ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                      : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                  }`}>
+                    {result.isSuspicious ? 'Suspicious Match' : 'Normal Text Structure'}
+                  </span>
+                  <h3 className="text-base font-bold mt-1">
+                    {result.message}
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    Analyzed at {result.checkedAt}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleCopy}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 rounded-lg transition-all active:scale-95 shadow-sm"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                {copied ? 'Copied!' : 'Copy Report'}
+              </button>
+            </div>
+
+            <div className="border-t border-slate-200/50 dark:border-slate-700/50 pt-4 space-y-4">
+              <div>
+                <span className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1">
+                  Submitted Headline:
+                </span>
+                <p className="text-sm font-medium italic text-slate-800 dark:text-slate-200 bg-white/50 dark:bg-slate-900/40 p-3 rounded-lg border border-slate-100 dark:border-slate-800">
+                  "{result.headline}"
+                </p>
+              </div>
+
+              {result.isSuspicious && (
+                <div>
+                  <span className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1.5">
+                    Flagged Suspicious Keywords ({result.detectedKeywords.length}):
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {result.detectedKeywords.map((word, i) => (
+                      <span
+                        key={i}
+                        className="text-xs font-mono font-bold uppercase px-2.5 py-1 bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-400 rounded border border-amber-200 dark:border-amber-900/50"
+                      >
+                        {word}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="bg-white/80 dark:bg-slate-900/70 border border-slate-200/60 dark:border-slate-700/60 p-4 rounded-xl space-y-2">
+                <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400 block">
+                  💡 Media Literacy Advice:
+                </span>
+                <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  {result.advice}
+                </p>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

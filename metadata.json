@@ -1,0 +1,6 @@
+{
+  "name": "Fake News Awareness Detector",
+  "description": "An interactive, beginner-friendly tool to help detect suspicious keywords in news headlines and promote media literacy.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
